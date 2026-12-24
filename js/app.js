@@ -3,6 +3,7 @@
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
+  var t = function (key, params) { return window.t ? window.t(key, params) : key; };
 
   var dom = {
     dropzone: $('dropzone'),
@@ -67,32 +68,32 @@
   /* ── 카드 렌더 ── */
   function resultHtml(f) {
     if (f.status === 'loading') {
-      return '<div class="file-result pending"><span class="spinner"></span>이미지 읽는 중…</div>';
+      return '<div class="file-result pending"><span class="spinner"></span>' + t('이미지 읽는 중…') + '</div>';
     }
     if (f.status === 'converting') {
-      return '<div class="file-result pending"><span class="spinner"></span>변환 중…</div>';
+      return '<div class="file-result pending"><span class="spinner"></span>' + t('변환 중…') + '</div>';
     }
     if (f.status === 'error') {
-      return '<div class="file-result error">' + escapeHtml(f.error || '변환할 수 없습니다.') + '</div>';
+      return '<div class="file-result error">' + escapeHtml(f.error || t('변환할 수 없습니다.')) + '</div>';
     }
     if (f.status === 'done' && f.outBlob) {
       var diff = f.outSize - f.origSize;
       var pct = f.origSize ? Math.round(Math.abs(1 - f.outSize / f.origSize) * 100) : 0;
       var badge;
-      if (diff < 0) badge = '<span class="save-badge">▼ ' + pct + '% 절감</span>';
-      else if (diff > 0) badge = '<span class="save-badge up">▲ ' + pct + '% 증가</span>';
-      else badge = '<span class="save-badge">동일</span>';
+      if (diff < 0) badge = '<span class="save-badge">' + t('▼ {n}% 절감', { n: pct }) + '</span>';
+      else if (diff > 0) badge = '<span class="save-badge up">' + t('▲ {n}% 증가', { n: pct }) + '</span>';
+      else badge = '<span class="save-badge">' + t('동일') + '</span>';
       return '<div class="file-result">' +
         '<span class="arrow">→</span>' +
         '<span class="out-size">' + f.outW + ' × ' + f.outH + ' · ' + formatBytes(f.outSize) + '</span>' +
         badge + '</div>';
     }
-    return '<div class="file-result pending">변환 대기 중…</div>';
+    return '<div class="file-result pending">' + t('변환 대기 중…') + '</div>';
   }
 
   function cardHtml(f) {
     var thumb = f.thumbUrl
-      ? '<img src="' + f.thumbUrl + '" alt="미리보기">'
+      ? '<img src="' + f.thumbUrl + '" alt="' + escapeHtml(t('미리보기')) + '">'
       : '';
     var origLine = (f.origW ? f.origW + ' × ' + f.origH + ' · ' : '') + formatBytes(f.origSize);
     var disabled = f.status === 'done' && f.outBlob ? '' : ' disabled';
@@ -104,8 +105,8 @@
         resultHtml(f) +
       '</div>' +
       '<div class="file-actions">' +
-        '<button type="button" class="btn secondary small" data-action="download" data-id="' + f.id + '"' + disabled + '>⬇ 저장</button>' +
-        '<button type="button" class="icon-btn" data-action="remove" data-id="' + f.id + '" aria-label="목록에서 제거" title="목록에서 제거">✕</button>' +
+        '<button type="button" class="btn secondary small" data-action="download" data-id="' + f.id + '"' + disabled + '>' + escapeHtml(t('⬇ 저장')) + '</button>' +
+        '<button type="button" class="icon-btn" data-action="remove" data-id="' + f.id + '" aria-label="' + escapeHtml(t('목록에서 제거')) + '" title="' + escapeHtml(t('목록에서 제거')) + '">✕</button>' +
       '</div>' +
     '</div>';
   }
@@ -130,8 +131,8 @@
 
   function updatePlaceholders() {
     var f = firstLoadedFile();
-    dom.widthInput.placeholder = f ? '원본 ' + f.origW : '원본 그대로';
-    dom.heightInput.placeholder = f ? '원본 ' + f.origH : '원본 그대로';
+    dom.widthInput.placeholder = f ? t('원본 {w}', { w: f.origW }) : t('원본 그대로');
+    dom.heightInput.placeholder = f ? t('원본 {w}', { w: f.origH }) : t('원본 그대로');
   }
 
   function updateSummary() {
@@ -145,21 +146,27 @@
     var origDone = done.reduce(function (s, f) { return s + f.origSize; }, 0);
     var outDone = done.reduce(function (s, f) { return s + f.outSize; }, 0);
     dom.downloadAll.disabled = done.length === 0;
-    dom.downloadAll.textContent = '⬇ 모두 저장 (' + done.length + ')';
+    dom.downloadAll.textContent = t('⬇ 모두 저장 ({n})', { n: done.length });
 
     if (done.length < state.files.length || state.busy) {
-      dom.summaryText.innerHTML = '총 ' + state.files.length + '장 · 변환 중… (' + done.length + '/' + state.files.length + ' 완료)<small>잠시만 기다려 주세요.</small>';
+      dom.summaryText.innerHTML = t('총 {t}장 · 변환 중… ({d}/{t} 완료)<small>잠시만 기다려 주세요.</small>', { t: state.files.length, d: done.length });
       dom.downloadAll.disabled = true;
       return;
     }
     var diff = outDone - origDone;
     var pct = origDone ? Math.round(Math.abs(1 - outDone / origDone) * 100) : 0;
     var saveText;
-    if (diff < 0) saveText = '<span class="save">' + pct + '% 절감</span>';
-    else if (diff > 0) saveText = '<span class="up">' + pct + '% 증가</span>';
-    else saveText = '용량 동일';
-    dom.summaryText.innerHTML = '총 ' + state.files.length + '장 · ' + formatBytes(origDone) + ' → ' + formatBytes(outDone) + ' · ' + saveText +
-      '<small>' + MIME_LABEL[state.format] + ' · 품질 ' + (state.format === 'image/png' ? '무손실' : Math.round(state.quality * 100) + '%') + '</small>';
+    if (diff < 0) saveText = t('<span class="save">{n}% 절감</span>', { n: pct });
+    else if (diff > 0) saveText = t('<span class="up">{n}% 증가</span>', { n: pct });
+    else saveText = t('용량 동일');
+    dom.summaryText.innerHTML = t('총 {n}장 · {orig} → {out} · {save}<small>{fmt} · 품질 {q}</small>', {
+      n: state.files.length,
+      orig: formatBytes(origDone),
+      out: formatBytes(outDone),
+      save: saveText,
+      fmt: MIME_LABEL[state.format],
+      q: state.format === 'image/png' ? t('무손실') : Math.round(state.quality * 100) + '%'
+    });
   }
 
   /* ── 파일 추가 ── */
@@ -175,7 +182,10 @@
       }
     });
     if (rejected.length) {
-      showNotice('이미지 파일이 아니어서 건너뛰었습니다: ' + rejected.slice(0, 3).join(', ') + (rejected.length > 3 ? ' 외 ' + (rejected.length - 3) + '개' : ''));
+      showNotice(t('이미지 파일이 아니어서 건너뛰었습니다: {list}{more}', {
+        list: rejected.slice(0, 3).join(', '),
+        more: rejected.length > 3 ? ' ' + t('외 {n}개', { n: rejected.length - 3 }) : ''
+      }));
     } else {
       hideNotice();
     }
@@ -221,7 +231,7 @@
       img.onerror = function () {
         URL.revokeObjectURL(url);
         f.status = 'error';
-        f.error = '이미지를 읽을 수 없습니다. 손상되었거나 지원하지 않는 형식일 수 있습니다.';
+        f.error = t('이미지를 읽을 수 없습니다. 손상되었거나 지원하지 않는 형식일 수 있습니다.');
         updateCard(f);
         updateSummary();
       };
@@ -257,7 +267,7 @@
       // 캔버스 최대 크기 보호
       var MAX_DIM = 16384;
       if (w > MAX_DIM || h > MAX_DIM) {
-        reject(new Error('결과 이미지가 너무 큽니다. 크기를 줄여 주세요.'));
+        reject(new Error(t('결과 이미지가 너무 큽니다. 크기를 줄여 주세요.')));
         return;
       }
       var canvas = document.createElement('canvas');
@@ -273,18 +283,18 @@
       try {
         ctx.drawImage(f.img, 0, 0, w, h);
       } catch (err) {
-        reject(new Error('이 이미지는 변환할 수 없습니다.'));
+        reject(new Error(t('이 이미지는 변환할 수 없습니다.')));
         return;
       }
       var fmt = state.format;
       var quality = state.format === 'image/png' ? undefined : state.quality;
       canvas.toBlob(function (blob) {
         if (!blob) {
-          reject(new Error('이미지 변환에 실패했습니다.'));
+          reject(new Error(t('이미지 변환에 실패했습니다.')));
           return;
         }
         if (fmt === 'image/webp' && blob.type !== 'image/webp') {
-          reject(new Error('이 브라우저는 WebP 저장을 지원하지 않습니다. JPG나 PNG를 선택해 주세요.'));
+          reject(new Error(t('이 브라우저는 WebP 저장을 지원하지 않습니다. JPG나 PNG를 선택해 주세요.')));
           return;
         }
         resolve({ blob: blob, w: w, h: h, format: fmt });
@@ -334,7 +344,7 @@
         }).catch(function (err) {
           if (myRun !== state.runId) return;
           f.status = 'error';
-          f.error = err && err.message ? err.message : '이미지 변환에 실패했습니다.';
+          f.error = err && err.message ? err.message : t('이미지 변환에 실패했습니다.');
           updateCard(f);
           updateSummary();
         });
@@ -389,10 +399,10 @@
     dom.qualityRange.disabled = isPng;
     dom.qualityVal.textContent = isPng ? '—' : Math.round(state.quality * 100);
     if (isPng) {
-      dom.qualityHint.textContent = 'PNG는 무손실 형식이라 품질 설정이 적용되지 않습니다. 용량을 줄이려면 크기를 조절하거나 JPG·WebP를 선택하세요.';
+      dom.qualityHint.textContent = t('PNG는 무손실 형식이라 품질 설정이 적용되지 않습니다. 용량을 줄이려면 크기를 조절하거나 JPG·WebP를 선택하세요.');
       dom.qualityHint.classList.add('warn');
     } else {
-      dom.qualityHint.textContent = '80%는 화질과 용량의 균형이 좋은 기본값입니다. 낮출수록 용량이 줄어듭니다.';
+      dom.qualityHint.textContent = t('80%는 화질과 용량의 균형이 좋은 기본값입니다. 낮출수록 용량이 줄어듭니다.');
       dom.qualityHint.classList.remove('warn');
     }
   }
@@ -510,6 +520,13 @@
   });
 
   dom.downloadAll.addEventListener('click', downloadAll);
+
+  /* ── 언어 전환 ── */
+  document.addEventListener('rttp:langchange', function () {
+    syncQualityUI();
+    updatePlaceholders();
+    renderList();
+  });
 
   /* ── 초기화 ── */
   syncQualityUI();
